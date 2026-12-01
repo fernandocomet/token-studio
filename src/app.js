@@ -1,5 +1,4 @@
 import { download } from "./adapters/download.js";
-import { createAI } from "./adapters/ai.js";
 
 (function(){
 "use strict";
@@ -45,7 +44,7 @@ es:{
   t_created:"Proyecto creado desde la plantilla base",t_dup:"Proyecto duplicado",t_deleted:"Proyecto eliminado",t_delfail:"No se pudo eliminar",t_imported:n=>`«${n}» importado`,
   t_badfile:"Ese archivo no es un proyecto de Token Studio",t_denied:"No tienes permiso para editar este proyecto. Lo verás en solo lectura.",t_saveFirst:"Espera a que el proyecto se guarde y vuelve a intentarlo",
   newProject:"Nuevo proyecto",copySuffix:"(copia)",
-  project:"Proyecto",pickProject:"Elegir proyecto",unsaved:"sin guardar",projName:"Nombre del proyecto",newP:"Nuevo",dupP:"Duplicar",importP:"Importar",delP:"Eliminar",shareP:"Compartir",
+  project:"Proyecto",pickProject:"Elegir proyecto",unsaved:"sin guardar",projName:"Nombre del proyecto",newP:"Nuevo",examplesP:"Ejemplos",exTitle:"Cargar un proyecto de ejemplo",ex_editorial:"Editorial",ex_editorialD:"Serif, tonos tierra y esquinas rectas. Para revistas y blogs.",ex_saas:"SaaS",ex_saasD:"Geist, índigo y radios suaves. Para producto y apps.",ex_tienda:"Tienda",ex_tiendaD:"DM Sans, naranja y botones píldora. Para e-commerce.",t_exFail:"No se pudo cargar el ejemplo",dupP:"Duplicar",importP:"Importar",delP:"Eliminar",shareP:"Compartir",
   delQ:n=>`¿Eliminar «${n}»? No se puede deshacer y el enlace del cliente dejará de funcionar.`,cancel:"Cancelar",collections:"Colecciones",preview:"Vista previa",exportNav:"Exportar",
   footLocal:"Los proyectos se guardan solo en este navegador.",footDb:"Cada proyecto se guarda en este artifact. Duplica uno para empezar otro proyecto con la misma base.",
   shareTitle:"Compartir con un cliente",
@@ -132,7 +131,7 @@ en:{
   t_created:"Project created from the base template",t_dup:"Project duplicated",t_deleted:"Project deleted",t_delfail:"Couldn't delete the project",t_imported:n=>`“${n}” imported`,
   t_badfile:"That file isn't a Token Studio project",t_denied:"You don't have permission to edit this project. It opens read only.",t_saveFirst:"Wait for the project to save and try again",
   newProject:"New project",copySuffix:"(copy)",
-  project:"Project",pickProject:"Choose project",unsaved:"unsaved",projName:"Project name",newP:"New",dupP:"Duplicate",importP:"Import",delP:"Delete",shareP:"Share",
+  project:"Project",pickProject:"Choose project",unsaved:"unsaved",projName:"Project name",newP:"New",examplesP:"Examples",exTitle:"Load an example project",ex_editorial:"Editorial",ex_editorialD:"Serif, earthy tones and square corners. For magazines and blogs.",ex_saas:"SaaS",ex_saasD:"Geist, indigo and soft radii. For products and apps.",ex_tienda:"Store",ex_tiendaD:"DM Sans, orange and pill buttons. For e-commerce.",t_exFail:"Couldn't load the example",dupP:"Duplicate",importP:"Import",delP:"Delete",shareP:"Share",
   delQ:n=>`Delete “${n}”? This can't be undone and the client link will stop working.`,cancel:"Cancel",collections:"Collections",preview:"Preview",exportNav:"Export",
   footLocal:"Projects are saved in this browser only.",footDb:"Each project is saved in this artifact. Duplicate one to start another project from the same base.",
   shareTitle:"Share with a client",
@@ -660,19 +659,13 @@ function useLocal(){
   storeMode="local";owner=true;localList();
   openInitial();
 }
-/* Outside claude.ai: projects live in localStorage, downloads use the browser,
-   and AI features go through the /api/claude Vercel Function (if configured).
-   The db/user code paths above stay for a future cloud backend (phase 3). */
-async function initStore(){
+/* Outside claude.ai: projects live in localStorage and downloads use the
+   browser. AI features stay off (sampleFn is null), so the app hides them,
+   as the artifact did when Claude wasn't available. The db/user code paths
+   above stay for a future cloud backend. */
+function initStore(){
   dl=download;
   useLocal();
-  try{
-    sampleFn=await createAI();
-    if(sampleFn){
-      try{const l=await sampleFn.limits();refCaps=l&&l.images?l.images:null;}catch(e){refCaps=null;}
-      renderAll();setStatus();
-    }
-  }catch(e){sampleFn=null;}
 }
 window.addEventListener("hashchange",()=>{
   if(storeMode==="loading")return;
@@ -1362,7 +1355,8 @@ function pairContrast(p,mode){
 
 /* ---------- rendering ---------- */
 const VIEWS=()=>[...S.collections.map(c=>({id:c.id,label:L(c.label),icon:COL_ICON[c.id]||"drop",n:ORDER.filter(t=>t.col===c.id).length})),{id:"components",label:tx("compNav"),icon:"comp",n:compOn().length},{sep:true},{id:"preview",label:tx("preview"),icon:"eye"},{id:"export",label:tx("exportNav"),icon:"file"}];
-let delConfirm=false,sharePanel=false;
+let delConfirm=false,sharePanel=false,exPanel=false;
+const EXAMPLES=["editorial","saas","tienda"];
 let sampleFn=null,aiOff=false,aiBusy=false,aiPairs=[],aiBrief="";
 let refCaps=null,refS=null;
 let spvVw=null,spvText="",fp=null,fpObs=null;
@@ -1403,12 +1397,17 @@ function renderSide(){
       <button class="btn ghost" data-act="p-new">${ICON.plus}${esc(tx("newP"))}</button>
       <button class="btn ghost" data-act="p-dup">${ICON.copy}${esc(tx("dupP"))}</button>
       <button class="btn ghost" data-act="p-import" title="${esc(tx("importTip"))}">${esc(tx("importP"))}</button>
+      <button class="btn ghost" data-act="p-examples" aria-expanded="${exPanel}">${esc(tx("examplesP"))}</button>
       <button class="btn ghost" data-act="wz-open">${ICON.steps}${esc(WT("title"))}</button>
       ${sampleFn?`<button class="btn ghost" data-act="ref-open">${ICON.spark}${esc(tx("refBtn"))}</button>`:""}
       <button class="btn ghost" data-act="p-share" aria-expanded="${sharePanel}">${ICON.share}${esc(tx("shareP"))}</button>
       ${pid?`<button class="btn ghost danger" data-act="p-del">${esc(tx("delP"))}</button>`:""}
     </div>
     ${delConfirm?`<div class="confirm">${esc(tx("delQ",S.name))}<div><button class="btn danger" data-act="p-del-yes">${esc(tx("delP"))}</button><button class="btn" data-act="p-del-no">${esc(tx("cancel"))}</button></div></div>`:""}
+    ${exPanel?`<div class="share">
+      <b>${esc(tx("exTitle"))}</b>
+      ${EXAMPLES.map(id=>`<div class="share-opt"><div class="share-hd"><span>${esc(tx("ex_"+id))}</span><button class="btn" data-act="p-example" data-v="${id}">${ICON.plus}${esc(tx("newP"))}</button></div><p>${esc(tx("ex_"+id+"D"))}</p></div>`).join("")}
+    </div>`:""}
     ${sharePanel?`<div class="share">
       <b>${esc(tx("shareTitle"))}</b>
       ${canShare?`
@@ -2248,7 +2247,7 @@ function renderWizard(){
 function finishWizard(){
   if(!wz)return;const name=S.name;
   closeWizard(true);
-  pid=null;delConfirm=false;sharePanel=false;pendingCreate=true;view="primitives";afterLoad();doSave();
+  pid=null;delConfirm=false;sharePanel=false;exPanel=false;pendingCreate=true;view="primitives";afterLoad();doSave();
   toast(WT("created",name));
 }
 
@@ -2425,7 +2424,7 @@ async function createFromRef(){
   const b1=parseColor(P.brand1);
   if(b1&&contrast([255,255,255,1],b1)<4.5){const pf=S.collections.find(c=>c.id==="schemes").groups.find(g=>g.id==="buttons").tokens.find(t=>t.name==="primary-foreground");if(pf){pf.values.base="{color-neutral-950}";pf.values.brand="{color-neutral-950}";}}
   closeRef();
-  pid=null;delConfirm=false;sharePanel=false;pendingCreate=true;view="primitives";afterLoad();doSave();
+  pid=null;delConfirm=false;sharePanel=false;exPanel=false;pendingCreate=true;view="primitives";afterLoad();doSave();
   toast(tx("refCreated",name));
 }
 function renderRef(){
@@ -3268,7 +3267,7 @@ document.addEventListener("change",e=>{
     wzSet(k,v,false);return;}
   if(el.id==="proj-sel"){
     const p=projects.find(x=>x.id===el.value);
-    if(p){if(dirty)doSave();loadProject(p);delConfirm=false;sharePanel=false;renderSide();}
+    if(p){if(dirty)doSave();loadProject(p);delConfirm=false;sharePanel=false;exPanel=false;renderSide();}
     return;
   }
   if(el.id==="proj-name"){if(RO())return;S.name=el.value.trim()||"—";scheduleSave();renderSide();if(view==="export")renderContent();return;}
@@ -3416,11 +3415,21 @@ document.addEventListener("click",async e=>{
       try{await dl.save({filename:f.file,data:f.get()});toast(tx("t_downloaded",f.file));}catch(err){if(err&&err.code==="declined")return;toast(err&&err.code==="rate_limited"?tx("t_wait"):tx("t_dlfail"));}
       break;}
     case "exit-client":client=null;missing=false;writeDenied=false;history.replaceState(null,"",location.pathname+location.search);openInitial();break;
-    case "p-new":if(dirty)await doSave();S=template(tx("newProject"));pid=null;delConfirm=false;sharePanel=false;pendingCreate=true;view="primitives";afterLoad();doSave();toast(tx("t_created"));break;
-    case "p-dup":if(dirty)await doSave();S=clone(S);S.name=S.name+" "+tx("copySuffix");pid=null;delConfirm=false;sharePanel=false;pendingCreate=true;afterLoad();doSave();toast(tx("t_dup"));break;
+    case "p-new":if(dirty)await doSave();S=template(tx("newProject"));pid=null;delConfirm=false;sharePanel=false;exPanel=false;pendingCreate=true;view="primitives";afterLoad();doSave();toast(tx("t_created"));break;
+    case "p-dup":if(dirty)await doSave();S=clone(S);S.name=S.name+" "+tx("copySuffix");pid=null;delConfirm=false;sharePanel=false;exPanel=false;pendingCreate=true;afterLoad();doSave();toast(tx("t_dup"));break;
     case "p-import":$("#file-in").click();break;
-    case "p-share":sharePanel=!sharePanel;delConfirm=false;if(dirty)doSave();renderSide();break;
-    case "p-del":delConfirm=true;sharePanel=false;renderSide();break;
+    case "p-examples":exPanel=!exPanel;delConfirm=false;sharePanel=false;renderSide();break;
+    case "p-example":{
+      const id=b.dataset.v;
+      try{
+        const r=await fetch(`/examples/${id}.json`);if(!r.ok)throw 0;
+        const d=await r.json();if(!d||!Array.isArray(d.collections))throw 0;
+        if(dirty)await doSave();
+        S=normalize(d);S.name=tx("ex_"+id);pid=null;exPanel=false;pendingCreate=true;view="preview";afterLoad();doSave();toast(tx("t_imported",S.name));
+      }catch(err){toast(tx("t_exFail"));}
+      break;}
+    case "p-share":sharePanel=!sharePanel;delConfirm=false;exPanel=false;if(dirty)doSave();renderSide();break;
+    case "p-del":delConfirm=true;sharePanel=false;exPanel=false;renderSide();break;
     case "p-del-no":delConfirm=false;renderSide();break;
     case "p-del-yes":{
       delConfirm=false;const id=pid;
