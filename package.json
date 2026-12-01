@@ -1,0 +1,24 @@
+{
+  "name": "token-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Visual design-token editor per project. Exports Tailwind v4, CSS, DESIGN.md, Figma and Storybook files.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
